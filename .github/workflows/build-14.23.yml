@@ -1,0 +1,54 @@
+name: PS4Mount 0.8.0 - experimental 14.23 build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ps4mount-14.23]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout PS4Mount 0.8.0
+        uses: actions/checkout@v4
+        with:
+          repository: gasb07/ps4mount
+          ref: v0.8.0
+          path: ps4mount
+          persist-credentials: false
+      - name: Checkout updated PS5 Payload SDK
+        uses: actions/checkout@v4
+        with:
+          repository: ps5-payload-dev/sdk
+          ref: dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+          path: sdk
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18-dev xxd wget
+      - name: Build SDK from source
+        run: |
+          PS5_PAYLOAD_SDK="$RUNNER_TEMP/ps5-payload-sdk" make -C sdk LLVM_CONFIG=llvm-config-18 DESTDIR="$RUNNER_TEMP/ps5-payload-sdk" install
+          test -x "$RUNNER_TEMP/ps5-payload-sdk/bin/prospero-clang"
+      - name: Run PS4Mount host unit tests
+        working-directory: ps4mount
+        run: bash test/run.sh
+      - name: Build experimental ELF
+        working-directory: ps4mount
+        run: |
+          PS5_PAYLOAD_SDK="$RUNNER_TEMP/ps5-payload-sdk" bash build.sh
+          mkdir -p ../artifact
+          cp build/ps4mount.elf ../artifact/ps4mount-0.8.0-14.23-experimental.elf
+          cd ../artifact
+          sha256sum ps4mount-0.8.0-14.23-experimental.elf > SHA256SUMS.txt
+      - name: Upload experimental artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps4mount-0.8.0-14.23-experimental
+          path: artifact/
+          if-no-files-found: error
