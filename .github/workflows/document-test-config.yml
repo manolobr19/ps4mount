@@ -1,0 +1,30 @@
+name: Record confirmed 14.23 test configuration
+on:
+  push:
+    branches: [ps4mount-14.23]
+    paths:
+      - '.github/workflows/document-test-config.yml'
+permissions:
+  contents: write
+jobs:
+  update-release-notes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Update beta notes without replacing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v0.8.0-fw14.23-beta.1 --repo "$GITHUB_REPOSITORY" --json body --jq .body > /tmp/notes.md
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("/tmp/notes.md")
+          text = p.read_text()
+          old = "The precise HEN/KStuff versions were not recorded."
+          new = "Confirmed test setup: **NexHEN** (exact version not recorded) with **[KStuff-ng-p2k v1.06.2](https://github.com/Pharaoh2k/kstuff-ng-p2k/releases/tag/v1.06-p2k.2)** (tag `v1.06-p2k.2`, by Pharaoh2k and contributors)."
+          if old in text:
+              p.write_text(text.replace(old, new, 1))
+          elif new not in text:
+              raise SystemExit("Unexpected release notes; no changes made.")
+          PY
+          gh release edit v0.8.0-fw14.23-beta.1 --repo "$GITHUB_REPOSITORY" --notes-file /tmp/notes.md
