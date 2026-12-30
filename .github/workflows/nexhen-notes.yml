@@ -1,0 +1,19 @@
+name: Correct nexHEN attribution in beta notes
+on:
+  push:
+    branches: [docs-nexhen-240]
+    paths: ['.github/workflows/nexhen-notes.yml']
+permissions:
+  contents: write
+jobs:
+  notes:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.8.0-fw14.23-beta.1
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json body -q .body > notes
+          grep -Fq '**NexHEN** (exact version not recorded)' notes
+          sed -i 's/\*\*NexHEN\*\* (exact version not recorded)/**nexHEN v1.50 (build 240)** by ItsJokerZz/' notes
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --notes-file notes
