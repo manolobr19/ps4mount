@@ -1,0 +1,94 @@
+name: Publish tested 14.23 experimental prerelease
+
+on:
+  push:
+    branches: [ps4mount-14.23]
+    paths:
+      - '.github/workflows/publish-14.23.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ps4mount-14.23-beta-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout release branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download exact tested artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ps4mount-0.8.0-14.23-experimental
+          run-id: 52328420166
+          github-token: ${{ github.token }}
+          path: release
+      - name: Verify payload checksum
+        working-directory: release
+        run: sha256sum -c SHA256SUMS.txt
+      - name: Checkout corresponding PS4Mount source
+        uses: actions/checkout@v4
+        with:
+          repository: gasb07/ps4mount
+          ref: b3bf9b9e1f7e77bd2158006bd1e50d8a3751d6ba
+          path: upstream-source
+          persist-credentials: false
+      - name: Checkout corresponding SDK source
+        uses: actions/checkout@v4
+        with:
+          repository: ps5-payload-dev/sdk
+          ref: dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+          path: sdk-source
+          persist-credentials: false
+      - name: Package source and build recipe
+        run: |
+          git -C upstream-source archive --format=tar.gz --prefix=ps4mount-v0.8.0/ -o "$GITHUB_WORKSPACE/release/ps4mount-v0.8.0-source.tar.gz" HEAD
+          git -C sdk-source archive --format=tar.gz --prefix=ps5-payload-sdk-dfcd88c/ -o "$GITHUB_WORKSPACE/release/ps5-payload-sdk-dfcd88c-source.tar.gz" HEAD
+          cp .github/workflows/build-14.23.yml release/build-14.23.yml
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/ps4mount-release-notes.md <<'NOTES'
+          Experimental community rebuild of **PS4Mount v0.8.0** for PS5 system software **14.23**. This is an unofficial fork, not a new exploit or a new game-mounting implementation.
+          
+          ### What changed
+          - Rebuilt the original PS4Mount source (v0.8.0, commit b3bf9b9) against PS5 Payload SDK commit dfcd88c, which includes firmware 14.23 support.
+          - This release contains the exact ELF artifact from [the successful build and test run](https://github.com/manolobr19/ps4mount/actions/runs/52328420166). All 80,472 host-side test checks passed.
+          - No additional kernel patches or original PS4Mount application-code changes were introduced.
+          
+          ### Community hardware test
+          Reported working by manolobr19 on one **PS5 Slim running firmware 14.23**, launching PS4 games directly from an external drive:
+          - Uncharted: The Nathan Drake Collection
+          - inFAMOUS Second Son
+          - inFAMOUS First Light
+          - The Order: 1886
+          
+          These are user-reported launch tests, not a comprehensive compatibility guarantee. The precise HEN/KStuff versions were not recorded. This build is for PS4 FPKG files, not PS5 games or extracted game folders or .exfat disk images.
+          
+          ### Files
+          - `ps4mount-0.8.0-14.23-experimental.elf` — experimental payload
+          - `SHA256SUMS.txt` — original ELF checksum
+          - Source archives and build workflow — corresponding source/build recipe
+          
+          ### Important warnings
+          PS4Mount is experimental. It may cause crashes, database corruption or system software corruption. Back up your save data and **do not use rest mode while it is running**. Use only with games you own. Follow the [upstream requirements and safety warnings](https://github.com/gasb07/ps4mount/tree/b3bf9b9e1f7e77bd2158006bd1e50d8a3751d6ba).
+          
+          ### Credits and source
+          - **gasb07 and PS4Mount contributors** — original [PS4Mount v0.8.0](https://github.com/gasb07/ps4mount/tree/b3bf9b9e1f7e77bd2158006bd1e50d8a3751d6ba).
+          - **John Törnblom and PS5 Payload SDK contributors** — [SDK source](https://github.com/ps5-payload-dev/sdk/tree/dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0).
+          - **EchoStretch** — [firmware 14.23 SDK support](https://github.com/ps5-payload-dev/sdk/commit/6dfb63e80473652badecb1bbe56897a884fd0733).
+          - **manolobr19** — community testing and unofficial rebuild.
+          - Additional upstream contributors and third-party components are credited in the [original README and licenses](https://github.com/gasb07/ps4mount/tree/b3bf9b9e1f7e77bd2158006bd1e50d8a3751d6ba).
+          
+          Original license: GPL-3.0-or-later. All original notices are preserved in the source archives. Not affiliated with Sony Interactive Entertainment or the upstream project.
+          
+          NOTES
+          gh release create v0.8.0-fw14.23-beta.1 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "PS4Mount v0.8.0 — FW 14.23 Experimental (Beta 1)" --notes-file /tmp/ps4mount-release-notes.md
