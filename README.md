@@ -21,6 +21,14 @@
 > 1. Go to **Settings > System > Power Saving > Set Time Until PS5 Enters Rest Mode**.
 > 2. Set both **During Media Playback** and **While Playing Games** to **Don't Put in Rest Mode**.
 
+## Why this fork exists
+
+This fork was created because the original PS4Mount v0.8.0 did not work on my PS5 Slim running firmware 14.23. The goal is to address this compatibility issue and share a working version with other users who may be experiencing the same problem.
+
+The modified build has been tested on my PS5 Slim running firmware 14.23 with NexHEN, and multiple games launched successfully. Compatibility with other firmware versions and configurations has not been verified by this fork's maintainer.
+
+This is an unofficial compatibility fork. Full credit for the original PS4Mount project goes to [gasb07](https://github.com/gasb07/ps4mount) and its contributors.
+
 Play PS4 fake PKGs on a jailbroken PS5 straight from a USB drive, without installing them.
 
 Put the game (and its update) `.pkg` files on a USB drive, plug it in and load `ps4mount.elf`.
